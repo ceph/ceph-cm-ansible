@@ -1,0 +1,131 @@
+---
+# Mount the perf-regression baseline store on a teuthology test node.
+#
+# The store is the /perf-regression/baselines subtree of the 'performance'
+# CephFS filesystem. Only that subtree is mounted, so the mountpoint is
+# the store root.
+#
+# Run by teuthology's ansible task from ceph perf-regression QA suite:
+#
+#   - ansible:
+#       repo: https://github.com/ceph/ceph-cm-ansible.git
+#       playbook: mount-perf-baselines.yml
+#       hosts: [mon.a]
+#       cleanup: true
+#
+# Runs that publish/write baselines set perf_baseline_mode: rw.
+#
+# Uses ceph-fuse rather than the kernel client, as old_lrc_mount.yml does.
+#
+# The cephx keys come from a vault-encrypted perf_baselines.yml in the secrets repo:
+#   perf_baseline_mon_addr: "<mon addresses>"
+#   perf_baseline_clients:
+#     ro: {name: performance-ro, key: ...}
+#     rw: {name: performance, key: ...}
+
+- name: Mount the perf-regression baseline store
+  hosts: testnodes
+  become: true
+  gather_facts: false
+  roles:
+    - secrets          # defines secrets_path
+  vars:
+    perf_baseline_vault_password_file: ~/.vault_pass.txt.perf_baselines
+    perf_baseline_mode: ro
+    perf_baseline_mountpoint: /mnt/perf-baselines
+    perf_baseline_conf: /etc/ceph/perf-baseline.conf
+    perf_baseline_keyring: /etc/ceph/perf-baseline.keyring
+    _cleanup: "{{ cleanup | default(false) | bool }}"
+  pre_tasks:
+    - name: Refuse to run without specifying --limit
+      assert:
+        that: ansible_limit is defined
+        fail_msg: "You must specify --limit <host> to run this playbook."
+      run_once: true
+
+  tasks:
+    - name: Unmount the baseline store and remove its config and key
+      when: _cleanup
+      block:
+        - name: Unmount the baseline store
+          ansible.posix.mount:
+            path: "{{ perf_baseline_mountpoint }}"
+            state: unmounted
+      always:
+        - name: Remove the config and keyring
+          file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - "{{ perf_baseline_conf }}"
+            - "{{ perf_baseline_keyring }}"
+
+    - name: Mount the baseline store
+      when: not _cleanup
+      block:
+        - name: Load the cluster address and keys from the secrets repo
+          vars:
+            _vaulted: "{{ lookup('pipe', 'cat ' ~ (secrets_path | mandatory ~ '/perf_baselines.yml') | quote) }}"
+            _password: "{{ lookup('file', perf_baseline_vault_password_file | expanduser) }}"
+            _secrets: "{{ _vaulted | unvault(_password) | from_yaml }}"
+          set_fact:
+            perf_baseline_mon_addr: "{{ _secrets.perf_baseline_mon_addr }}"
+            perf_baseline_clients: "{{ _secrets.perf_baseline_clients }}"
+          no_log: true
+
+        - name: Write a ceph.conf for the performance cluster
+          copy:
+            content: |
+              [global]
+                mon_host = {{ perf_baseline_mon_addr }}
+                keyring = {{ perf_baseline_keyring }}
+            dest: "{{ perf_baseline_conf }}"
+            owner: root
+            group: root
+            mode: "0644"
+          no_log: true
+
+        - name: Write the keyring for this mode
+          copy:
+            content: |
+              [client.{{ perf_baseline_clients[perf_baseline_mode].name }}]
+                key = {{ perf_baseline_clients[perf_baseline_mode].key }}
+            dest: "{{ perf_baseline_keyring }}"
+            owner: root
+            group: root
+            mode: "0600"
+          no_log: true
+
+        - name: Create the mountpoint
+          file:
+            path: "{{ perf_baseline_mountpoint }}"
+            state: directory
+
+        - name: Unmount anything already at the mountpoint
+          ansible.posix.mount:
+            path: "{{ perf_baseline_mountpoint }}"
+            state: unmounted
+
+        - name: Mount the baseline folder with ceph-fuse
+          ansible.posix.mount:
+            path: "{{ perf_baseline_mountpoint }}"
+            src: none
+            fstype: fuse.ceph
+            opts: "ceph.id={{ perf_baseline_clients[perf_baseline_mode].name }},ceph.conf={{ perf_baseline_conf }},ceph.client_fs=performance,ceph.client_mountpoint=/perf-regression/baselines,allow_other{{ ',ro' if perf_baseline_mode == 'ro' else '' }}"
+            state: ephemeral
+
+        - name: Verify the baseline store is mounted
+          command: mountpoint -q {{ perf_baseline_mountpoint }}
+          changed_when: false
+      rescue:
+        - name: Remove the config and keyring after a failed mount
+          file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - "{{ perf_baseline_conf }}"
+            - "{{ perf_baseline_keyring }}"
+
+        - name: Fail after cleaning up
+          fail:
+            msg: "Mounting the baseline store failed at '{{ ansible_failed_task.name }}'."
