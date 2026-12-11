@@ -153,6 +153,34 @@
   no_log: true
   notify: restart anubis
 
+# Without this the metrics listener fails to bind at boot and stays down.
+- name: Create Anubis unit drop-in directory
+  file:
+    path: /etc/systemd/system/anubis@.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Start Anubis after the network is online
+  copy:
+    dest: /etc/systemd/system/anubis@.service.d/network-online.conf
+    owner: root
+    group: root
+    mode: '0644'
+    content: |
+      # The metrics endpoint binds to a lab-internal address, which is not
+      # assigned yet when multi-user.target starts pulling units in.
+      [Unit]
+      Wants=network-online.target
+      After=network-online.target
+  register: anubis_network_online_dropin
+
+- name: Reload systemd for the Anubis drop-in
+  systemd:
+    daemon_reload: yes
+  when: anubis_network_online_dropin is changed
+
 - name: Enable and start Anubis instances
   service:
     name: "anubis@{{ item }}"
