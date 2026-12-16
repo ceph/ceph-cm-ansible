@@ -6,6 +6,9 @@ This role is used to manage the main teuthology node in a lab, e.g.
 
 It only depends on the ``common`` role.
 
+It pulls in the ``unattended-upgrades`` role, which does nothing unless
+``unattended_upgrades_enabled`` is true for the host (see that role's README).
+
 It also does the following:
 
 - Install dependencies required for ``teuthology``
@@ -72,3 +75,12 @@ Variables
   Filesystem path of the old LRC cephfs mount used by the fallback above.
 
   Default: ``/www-data/old-lrc``
+
+``teuthology_unattended_upgrades_blacklist``
+  Packages unattended-upgrades must not upgrade on a teuthology host, added to
+  the common list of the ``unattended-upgrades`` role.  Only used when
+  ``unattended_upgrades_enabled`` is true.  To apply just this part::
+
+    ansible-playbook teuthology.yml --tags unattended-upgrades
+
+  Default: see ``defaults/main.yml``

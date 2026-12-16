@@ -1,0 +1,54 @@
+---
+# Off by default. Set to true per host or group in the inventory.
+unattended_upgrades_enabled: false
+
+# Packages unattended-upgrades leaves alone because their upgrade restarts,
+# reloads or replaces a running service. Python regexes matched from the start
+# of the package name.
+unattended_upgrades_blacklist:
+  - "nginx"
+  - "libnginx-mod-"
+  - "systemd"
+  - "libsystemd"
+  - "libnss-systemd"
+  - "libpam-systemd"
+  - "udev$"
+  - "libudev1"
+  - "netplan"
+  - "libnetplan"
+  - "python3-netplan"
+  - "nftables$"
+  - "libnftables"
+  - "netfilter-persistent"
+  - "iptables-persistent"
+  - "openssh-"
+  - "dbus"
+  - "polkitd$"
+  - "rsyslog$"
+  - "cron$"
+  - "cron-daemon-common$"
+  - "apparmor$"
+  - "lvm2$"
+  - "dmeventd$"
+  - "multipath-tools"
+  - "open-iscsi$"
+  - "udisks2$"
+  - "upower$"
+  - "fwupd$"
+  - "modemmanager$"
+  - "lldpd$"
+  - "smartmontools$"
+  - "sysstat$"
+  - "snapd$"
+  - "cloud-init"
+  - "apport"
+  - "plymouth"
+  - "console-setup"
+  - "keyboard-configuration"
+  - "prometheus-node-exporter"
+  - "uuid-runtime$"
+  - "podman"
+  - "openipmi"
+
+# Additions for the services a particular host or group runs.
+unattended_upgrades_blacklist_extra: []

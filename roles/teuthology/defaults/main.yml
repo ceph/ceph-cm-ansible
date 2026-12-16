@@ -43,3 +43,22 @@ teuthology_old_lrc_mountpoint: /teuthology-archive
 
 journald_max_retention: 7day
 journald_max_use: 2G
+
+# Packages the unattended-upgrades role must not upgrade on a teuthology host,
+# on top of that role's own list: Jenkins agent JVM, job queue, PostgreSQL,
+# ceph client, monitoring. Python regexes matched from the start of the name.
+teuthology_unattended_upgrades_blacklist:
+  - "openjdk-"
+  - "postgresql"
+  - "beanstalkd$"
+  - "supervisor$"
+  - "nagios-nrpe"
+  - "prometheus$"
+  - "ceph"
+  - "librbd"
+  - "librados"
+  - "libradosstriper"
+  - "libcephfs"
+  - "python3-(ceph|rados|rbd|cephfs)"
+  - "ufw$"
+  - "binfmt-support$"

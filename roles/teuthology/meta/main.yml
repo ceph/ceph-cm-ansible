@@ -1,3 +1,8 @@
 ---
 dependencies:
   - role: users
+  # Does nothing unless unattended_upgrades_enabled is set in the inventory.
+  - role: unattended-upgrades
+    unattended_upgrades_blacklist_extra: "{{ teuthology_unattended_upgrades_blacklist }}"
+    tags:
+      - unattended-upgrades
