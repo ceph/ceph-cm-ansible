@@ -28,6 +28,16 @@ bots:
   - name: allow-git-protocol
     action: ALLOW
     path_regex: ^/.*/(info/refs|git-upload-pack|git-receive-pack)$
+  # gitweb scraper botnet. Chrome 159 is unreleased; drop the UA rule once
+  # it ships.
+  - name: deny-gitweb-scraper-ua
+    action: DENY
+    user_agent_regex: Chrome/159\.0\.0\.0
+  - name: deny-gitweb-scraper-nets
+    action: DENY
+    remote_addresses:
+      - 66.166.0.0/15
+      - 67.102.0.0/16
   # You can import the entire default config with this macro:
   # - import: (data)/meta/default-config.yaml
 
